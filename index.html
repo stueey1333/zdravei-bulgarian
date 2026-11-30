@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Здравей!" />
+  <meta name="theme-color" content="#007a52" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Здравей! — Learn Bulgarian</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar / Top Navigation -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-flag" aria-hidden="true">
+          <span class="flag-w"></span>
+          <span class="flag-g"></span>
+          <span class="flag-r"></span>
+        </div>
+        <div>
+          <h1>Здравей!</h1>
+          <p class="brand-sub">Bulgarian for Beginners</p>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">🏠</span>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="cyrillic">
+          <span class="nav-icon">АБ</span>
+          <span>Cyrillic Alphabet</span>
+        </button>
+        <button class="nav-item" data-view="lessons">
+          <span class="nav-icon">📚</span>
+          <span>Beginner Lessons</span>
+        </button>
+        <button class="nav-item" data-view="studio">
+          <span class="nav-icon">🎙️</span>
+          <span>Speak &amp; Listen</span>
+        </button>
+        <button class="nav-item" data-view="flashcards">
+          <span class="nav-icon">🗂️</span>
+          <span>Flashcards</span>
+          <span class="badge" id="nav-due-badge" hidden>0</span>
+        </button>
+        <button class="nav-item" data-view="quiz">
+          <span class="nav-icon">🎯</span>
+          <span>Quiz</span>
+        </button>
+        <button class="nav-item" data-view="translate">
+          <span class="nav-icon">🌐</span>
+          <span>Translate &amp; Grammar</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="setting-row">
+          <label for="select-voice">Voice</label>
+          <select id="select-voice" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:0.82rem;">
+            <option value="kalina">Kalina (Female)</option>
+            <option value="borislav">Borislav (Male)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="toggle-translit">Show pronunciation</label>
+          <input type="checkbox" id="toggle-translit" checked />
+        </div>
+        <div class="setting-row">
+          <label for="toggle-slow">Slow audio (0.65×)</label>
+          <input type="checkbox" id="toggle-slow" />
+        </div>
+        <div class="setting-row">
+          <label for="toggle-theme">Dark mode</label>
+          <input type="checkbox" id="toggle-theme" />
+        </div>
+        <div class="voice-status" id="voice-status">Checking Bulgarian voice…</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h2 id="view-title">Dashboard</h2>
+          <p id="view-subtitle">Your daily path to speaking Bulgarian</p>
+        </div>
+        <div class="stats-pills">
+          <div class="stat-pill" title="Daily streak">
+            <span>🔥</span>
+            <strong id="stat-streak">1</strong>
+            <span class="pill-label">day</span>
+          </div>
+          <div class="stat-pill" title="Experience points">
+            <span>⭐</span>
+            <strong id="stat-xp">0</strong>
+            <span class="pill-label">XP</span>
+          </div>
+          <div class="stat-pill" title="Words mastered">
+            <span>✅</span>
+            <strong id="stat-mastered">0</strong>
+            <span class="pill-label">learned</span>
+          </div>
+        </div>
+      </header>
+
+      <section id="view-container" class="view-container" aria-live="polite">
+        <!-- Rendered dynamically by js/app.js -->
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

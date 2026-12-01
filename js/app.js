@@ -712,7 +712,10 @@ function renderTranslate() {
       >${lastTranslation?.source || ""}</textarea>
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <button class="btn btn-primary" id="tr-submit">Translate &amp; Explain</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="tr-submit">Translate &amp; Explain</button>
+          <button class="btn btn-outline mic-btn" id="tr-listen-bg" title="Listen to someone speaking Bulgarian and translate it">🎙️ Listen to Bulgarian</button>
+        </div>
         ${
           isEnBg
             ? `
@@ -792,6 +795,31 @@ function renderTranslate() {
   };
 
   submitBtn.addEventListener("click", runTranslate);
+
+  const listenBgBtn = document.getElementById("tr-listen-bg");
+  listenBgBtn?.addEventListener("click", () => {
+    if (!isSpeechRecognitionSupported()) {
+      showToast("Live speech recognition requires Safari/Chrome over HTTPS.");
+      return;
+    }
+    listenBgBtn.classList.add("listening");
+    listenBgBtn.textContent = "🎙️ Listening (Bulgarian)…";
+    listenBulgarian({
+      onResult: (alts) => {
+        const heard = alts[0] || "";
+        if (!heard) return;
+        translateDirection = "bg-en";
+        inputEl.value = heard;
+        runTranslate();
+      },
+      onError: (msg) => showToast(msg),
+      onEnd: () => {
+        listenBgBtn.classList.remove("listening");
+        listenBgBtn.textContent = "🎙️ Listen to Bulgarian";
+      }
+    });
+  });
+
   inputEl.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") runTranslate();
   });

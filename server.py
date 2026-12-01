@@ -48,26 +48,93 @@ async def handle_tts(request: web.Request) -> web.Response:
     )
 
 
-async def gtranslate(session: ClientSession, text: str, sl: str, tl: str):
-    url = (
-        "https://translate.googleapis.com/translate_a/single"
-        f"?client=gtx&sl={sl}&tl={tl}&dt=t&dt=rm&q={quote(text)}"
-    )
-    async with session.get(url, timeout=10) as resp:
-        if resp.status != 200:
-            raise RuntimeError(f"Translate HTTP {resp.status}")
-        data = await resp.json(content_type=None)
+TRANSLATE_CACHE = {}
 
-    translated = "".join(part[0] for part in data[0] if part and part[0])
-    translit = ""
-    for part in data[0]:
-        if len(part) >= 3 and isinstance(part[2], str) and part[2].strip():
-            translit = part[2].strip()
-            break
-        if len(part) >= 4 and isinstance(part[3], str) and part[3].strip():
-            translit = part[3].strip()
-            break
-    return translated.strip(), translit
+BG_LATIN_MAP = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e",
+    "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l",
+    "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s",
+    "т": "t", "у": "u", "ф": "f", "х": "h", "ц": "ts", "ч": "ch",
+    "ш": "sh", "щ": "sht", "ъ": "a", "ь": "y", "ю": "yu", "я": "ya",
+}
+
+
+def bg_to_latin(text: str) -> str:
+    """Fast local Bulgarian Cyrillic -> Latin transliteration (zero API calls)."""
+    out = []
+    for ch in text:
+        low = ch.lower()
+        if low in BG_LATIN_MAP:
+            lat = BG_LATIN_MAP[low]
+            out.append(lat.capitalize() if ch.isupper() else lat)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+async def gtranslate(session: ClientSession, text: str, sl: str, tl: str):
+    cache_key = (sl, tl, text.strip())
+    if cache_key in TRANSLATE_CACHE:
+        return TRANSLATE_CACHE[cache_key]
+
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; ZdraveiApp/1.0)"}
+    errors = []
+
+    # 1. MyMemory API (reliable on shared cloud IPs like Render)
+    try:
+        mm_url = f"https://api.mymemory.translated.net/get?q={quote(text)}&langpair={sl}|{tl}"
+        async with session.get(mm_url, headers=headers, timeout=10) as resp:
+            if resp.status == 200:
+                data = await resp.json(content_type=None)
+                translated = (data.get("responseData") or {}).get("translatedText") or ""
+                if translated and "MYMEMORY WARNING" not in translated.upper():
+                    bg_for_tr = text if sl == "bg" else translated
+                    result = (translated.strip(), bg_to_latin(bg_for_tr))
+                    TRANSLATE_CACHE[cache_key] = result
+                    return result
+            else:
+                errors.append(f"MyMemory HTTP {resp.status}")
+    except Exception as exc:
+        errors.append(f"MyMemory: {exc}")
+
+    # 2. Google Translate fallback
+    try:
+        g_url = (
+            "https://translate.googleapis.com/translate_a/single"
+            f"?client=gtx&sl={sl}&tl={tl}&dt=t&q={quote(text)}"
+        )
+        async with session.get(g_url, headers=headers, timeout=10) as resp:
+            if resp.status == 200:
+                data = await resp.json(content_type=None)
+                translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
+                if translated:
+                    bg_for_tr = text if sl == "bg" else translated
+                    result = (translated, bg_to_latin(bg_for_tr))
+                    TRANSLATE_CACHE[cache_key] = result
+                    return result
+            else:
+                errors.append(f"Google HTTP {resp.status}")
+    except Exception as exc:
+        errors.append(f"Google: {exc}")
+
+    # 3. Lingva fallback
+    try:
+        l_url = f"https://lingva.ml/api/v1/{sl}/{tl}/{quote(text)}"
+        async with session.get(l_url, headers=headers, timeout=10) as resp:
+            if resp.status == 200:
+                data = await resp.json(content_type=None)
+                translated = (data.get("translation") or "").strip()
+                if translated:
+                    bg_for_tr = text if sl == "bg" else translated
+                    result = (translated, bg_to_latin(bg_for_tr))
+                    TRANSLATE_CACHE[cache_key] = result
+                    return result
+            else:
+                errors.append(f"Lingva HTTP {resp.status}")
+    except Exception as exc:
+        errors.append(f"Lingva: {exc}")
+
+    raise RuntimeError("All translation providers busy (" + "; ".join(errors) + ")")
 
 
 def analyze_grammar(en_text: str, bg_text: str):
@@ -366,10 +433,9 @@ async def handle_translate(request: web.Request) -> web.Response:
             if sl == "en" and register != "natural":
                 bg_text, reg_note = apply_register(bg_text, en_text, register)
                 translated = bg_text
-                # Refresh transliteration for the adjusted Bulgarian text
-                _, translit = await gtranslate(session, bg_text, "bg", "en")
-            elif sl == "bg" and not translit:
-                _, translit = await gtranslate(session, bg_text, "bg", "en")
+                translit = bg_to_latin(bg_text)
+            elif not translit:
+                translit = bg_to_latin(bg_text)
 
             grammar_notes = analyze_grammar(en_text, bg_text)
             if reg_note:
